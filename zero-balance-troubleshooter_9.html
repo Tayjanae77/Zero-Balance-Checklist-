@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zero Balance Troubleshooter</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F7F6F3;
+    --surface: #FFFFFF;
+    --surface2: #F0EEE9;
+    --border: rgba(0,0,0,0.09);
+    --border-mid: rgba(0,0,0,0.15);
+    --text: #1A1917;
+    --text-2: #6B6860;
+    --text-3: #9E9B94;
+    --green-bg: #E8F5EC; --green-text: #1A5C2A;
+    --amber-bg: #FEF3E2; --amber-text: #7A4A0A;
+    --red-bg: #FDECEA;   --red-text: #8C1F1F;
+    --blue-bg: #E8F0FE;  --blue-text: #1A3F8C;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .wrapper {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 36px;
+  }
+
+  .logo {
+    width: 40px;
+    height: 40px;
+    background: var(--text);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .header-text h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  .header-text p { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+
+  .progress-wrap { margin-bottom: 28px; }
+  .progress-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); margin-bottom: 8px; }
+  .progress-bar { height: 3px; background: var(--border-mid); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--text); border-radius: 2px; transition: width 0.35s ease; }
+
+  .back-btn {
+    font-size: 13px; color: var(--text-2); background: none; border: none;
+    cursor: pointer; padding: 0; font-family: 'DM Sans', sans-serif;
+    display: none; margin-bottom: 20px;
+  }
+  .back-btn:hover { color: var(--text); }
+
+  .trail { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 20px; min-height: 0; }
+  .trail-item {
+    font-size: 11px; color: var(--text-3); background: var(--surface2);
+    padding: 3px 10px; border-radius: 999px;
+  }
+
+  .step { display: none; }
+  .step.active { display: block; }
+
+  .step-label { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+  .question { font-size: 20px; font-weight: 600; color: var(--text); line-height: 1.4; margin-bottom: 8px; letter-spacing: -0.3px; }
+  .sub { font-size: 14px; color: var(--text-2); margin-bottom: 24px; line-height: 1.6; }
+
+  .options { display: flex; flex-direction: column; gap: 8px; }
+
+  .opt-btn {
+    text-align: left;
+    padding: 14px 18px;
+    border: 0.5px solid var(--border-mid);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.12s;
+    line-height: 1.5;
+  }
+
+  .opt-btn:hover { border-color: var(--text); background: var(--surface2); }
+  .opt-label { font-weight: 500; display: block; }
+  .opt-sub { font-size: 12px; color: var(--text-2); display: block; margin-top: 3px; }
+
+  /* Diagnosis */
+  .diagnosis { display: none; }
+  .diagnosis.active { display: block; }
+
+  .diag-banner {
+    padding: 16px 20px;
+    border-radius: var(--radius);
+    margin-bottom: 20px;
+  }
+  .diag-banner.likely { background: var(--amber-bg); color: var(--amber-text); }
+  .diag-banner.found  { background: var(--green-bg); color: var(--green-text); }
+  .diag-banner.escalate { background: var(--red-bg); color: var(--red-text); }
+
+  .diag-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .diag-subtitle { font-size: 13px; opacity: 0.85; }
+
+  .steps-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    margin-bottom: 12px;
+  }
+
+  .steps-title {
+    font-size: 11px; font-weight: 600; color: var(--text-3);
+    text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 16px;
+  }
+
+  .step-item { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+  .step-item:last-child { margin-bottom: 0; }
+
+  .step-num {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--text-2);
+    flex-shrink: 0; margin-top: 1px;
+  }
+
+  .step-text { font-size: 14px; color: var(--text); line-height: 1.65; flex: 1; }
+  .step-text strong { font-weight: 600; }
+
+  .bottom-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+  .restart-btn {
+    font-size: 13px; color: var(--text-2); background: none;
+    border: 0.5px solid var(--border-mid); border-radius: var(--radius);
+    cursor: pointer; padding: 8px 18px; font-family: 'DM Sans', sans-serif;
+    transition: background 0.12s;
+  }
+  .restart-btn:hover { background: var(--surface2); }
+
+  @media (max-width: 500px) {
+    .wrapper { padding: 24px 16px 60px; }
+    .question { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <div class="header">
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>Zero balance troubleshooter</h1>
+      <p>Answer a few questions to find the most likely cause</p>
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-meta">
+      <span id="step-counter">Step 1 of 6</span>
+      <span id="step-pct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+  </div>
+
+  <button class="back-btn" id="back-btn" onclick="goBack()">← Back</button>
+  <div class="trail" id="trail"></div>
+
+  <div id="steps-wrap">
+
+    <div class="step active" id="step-0">
+      <div class="step-label">Step 1 of 6</div>
+      <div class="question">What did you do before noticing the zero balance?</div>
+      <div class="sub">This helps us narrow down the most likely cause quickly.</div>
+      <div class="options">
+        <button class="opt-btn" onclick="next(1,'restored','Restored device')">
+          <span class="opt-label">Restored my device with a Secret Recovery Phrase</span>
+          <span class="opt-sub">Set up a new or replacement device using 12 or 24 words</span>
+        </button>
+        <button class="opt-btn" onclick="next(1,'newdevice','New wallet setup')">
+          <span class="opt-label">Set up a brand new wallet</span>
+          <span class="opt-sub">First time using Ledger — generated a new Secret Recovery Phrase</span>
+        </button>
+        <button class="opt-btn" onclick="next(1,'existing','Balance disappeared')">
+          <span class="opt-label">Balance was showing before and has now disappeared</span>
+          <span class="opt-sub">Nothing changed, but balance is now showing as 0</span>
+        </button>
+        <button class="opt-btn" onclick="next(1,'addaccount','Added an account')">
+          <span class="opt-label">Added a new account in Ledger Wallet</span>
+          <span class="opt-sub">Used the "Add account" feature and it shows 0</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-1">
+      <div class="step-label">Step 2 of 6</div>
+      <div class="question">Which coin or token is showing zero balance?</div>
+      <div class="sub">Some causes are specific to certain blockchains.</div>
+      <div class="options">
+        <button class="opt-btn" onclick="next('btc-fmt','btc','Bitcoin (BTC)')">
+          <span class="opt-label">Bitcoin (BTC)</span>
+        </button>
+        <button class="opt-btn" onclick="next(2,'eth','Ethereum / ERC-20')">
+          <span class="opt-label">Ethereum or an ERC-20 token</span>
+          <span class="opt-sub">ETH, USDT, USDC, or any token on the Ethereum network</span>
+        </button>
+        <button class="opt-btn" onclick="next(2,'other','Solana / XRP / other')">
+          <span class="opt-label">Solana, XRP, Cardano, or another coin</span>
+        </button>
+        <button class="opt-btn" onclick="next(2,'all','All coins zero')">
+          <span class="opt-label">All coins are showing zero</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-btc-fmt">
+      <div class="step-label">Bitcoin — account format</div>
+      <div class="question">Which Bitcoin account format are you using?</div>
+      <div class="sub">Bitcoin has three address formats. Each one produces completely different addresses — even from the same Secret Recovery Phrase. It's important to make sure you're looking at the right one.</div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:20px;">
+        <div style="background:var(--surface2); border-radius:var(--radius); padding:12px 16px;">
+          <div style="font-size:13px; font-weight:500; color:var(--text); margin-bottom:3px;">Native SegWit</div>
+          <div style="font-family:monospace; font-size:12px; color:var(--text-2); margin-bottom:4px;">Addresses start with <strong>bc1q...</strong></div>
+          <div style="font-size:12px; color:var(--text-3);">The default format on modern Ledger setups. Most commonly used today.</div>
+        </div>
+        <div style="background:var(--surface2); border-radius:var(--radius); padding:12px 16px;">
+          <div style="font-size:13px; font-weight:500; color:var(--text); margin-bottom:3px;">Taproot</div>
+          <div style="font-family:monospace; font-size:12px; color:var(--text-2); margin-bottom:4px;">Addresses start with <strong>bc1p...</strong></div>
+          <div style="font-size:12px; color:var(--text-3);">Newer format, used if you specifically added a Taproot account.</div>
+        </div>
+        <div style="background:var(--surface2); border-radius:var(--radius); padding:12px 16px;">
+          <div style="font-size:13px; font-weight:500; color:var(--text); margin-bottom:3px;">Legacy</div>
+          <div style="font-family:monospace; font-size:12px; color:var(--text-2); margin-bottom:4px;">Addresses start with <strong>1...</strong></div>
+          <div style="font-size:12px; color:var(--text-3);">Older format. Often used by exchanges and older wallets.</div>
+        </div>
+      </div>
+      <div class="options">
+        <button class="opt-btn" onclick="next(2,'btc-fmt-match','Checked BTC format — matches')">
+          <span class="opt-label">I checked and my account format matches where I sent funds</span>
+          <span class="opt-sub">The address format in Ledger Wallet matches my exchange withdrawal address</span>
+        </button>
+        <button class="opt-btn" onclick="next(2,'btc-fmt-mismatch','BTC format mismatch')">
+          <span class="opt-label">The format doesn't match — or I'm not sure which format was used</span>
+          <span class="opt-sub">My current account shows a different address format to where funds were sent</span>
+        </button>
+      </div>
+      <div style="background:var(--blue-bg); border-radius:var(--radius); padding:12px 16px; margin-top:12px; font-size:13px; color:var(--blue-text); line-height:1.6;">
+        <strong>How to check:</strong> In Ledger Wallet, click Add account → Bitcoin, and you'll be offered all three format options. Add the one that matches the address format your funds were originally sent to. If you're unsure, add all three and check each one — or use your <strong>xpub key</strong> on <a href="https://blockstream.info" target="_blank" rel="noopener" style="color:var(--blue-text); font-weight:500;">blockstream.info</a> to see all addresses across your wallet at once. Find your xpub in Ledger Wallet by clicking your account → the three-dot menu → Advanced → Show xpub.
+      </div>
+    </div>
+
+    <div class="step" id="step-2">
+      <div class="step-label">Step 3 of 6</div>
+      <div class="question">Did you use a passphrase (25th word)?</div>
+      <div class="sub">A passphrase is an optional extra word added on top of your Secret Recovery Phrase. It creates a completely separate wallet — if you set one up and aren't entering it, your balance won't appear.</div>
+      <div class="options">
+        <button class="opt-btn" onclick="next(3,'passyes','Uses a passphrase')">
+          <span class="opt-label">Yes, I set up a passphrase</span>
+        </button>
+        <button class="opt-btn" onclick="next(3,'passno','No passphrase')">
+          <span class="opt-label">No, I don't use a passphrase</span>
+        </button>
+        <button class="opt-btn" onclick="next('p1','passunsure','Not sure about passphrase')">
+          <span class="opt-label">I'm not sure</span>
+          <span class="opt-sub">I may have set one up but can't remember</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-p1">
+      <div class="step-label">Passphrase check — 1 of 3</div>
+      <div class="question">During setup, did you set an extra word or phrase?</div>
+      <div class="sub">When setting up a passphrase, Ledger asks you to enter a custom word or phrase directly on the device — separate from your 24-word Secret Recovery Phrase. It's sometimes called a "25th word" or "hidden wallet".</div>
+      <div class="options">
+        <button class="opt-btn" onclick="next('p2','extraword_yes','Remember extra word setup')">
+          <span class="opt-label">Yes, I remember entering an extra word or phrase</span>
+        </button>
+        <button class="opt-btn" onclick="next('p2','extraword_no','No extra word setup')">
+          <span class="opt-label">No, I don't remember doing that</span>
+        </button>
+        <button class="opt-btn" onclick="next('p2','extraword_unsure','Not sure about extra word')">
+          <span class="opt-label">I'm not sure</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-p2">
+      <div class="step-label">Passphrase check — 2 of 3</div>
+      <div class="question">Have you ever seen a passphrase entry screen on the device?</div>
+      <div class="sub">When a passphrase is enabled, Ledger shows a screen asking you to enter it each time you connect. It looks different from the PIN entry screen — it asks for a word or phrase, not a number.</div>
+      <div class="options">
+        <button class="opt-btn" onclick="next('p3','screen_yes','Seen passphrase screen')">
+          <span class="opt-label">Yes — I've seen a screen asking for a word or phrase</span>
+        </button>
+        <button class="opt-btn" onclick="next('p3','screen_no','Never seen passphrase screen')">
+          <span class="opt-label">No — I only ever see the PIN entry screen</span>
+        </button>
+        <button class="opt-btn" onclick="next('p3','screen_unsure','Not sure about screen')">
+          <span class="opt-label">I'm not sure</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-p3">
+      <div class="step-label">Passphrase check — 3 of 3</div>
+      <div class="question">Did someone else set up this device for you?</div>
+      <div class="sub">If someone else set up your Ledger — such as a friend, family member, or someone from a shop — they may have enabled a passphrase without telling you.</div>
+      <div class="options">
+        <button class="opt-btn" onclick="next(3,'setup_self','Set up by themselves')">
+          <span class="opt-label">No, I set it up myself</span>
+        </button>
+        <button class="opt-btn" onclick="next(3,'setup_other','Set up by someone else')">
+          <span class="opt-label">Yes, someone else set it up</span>
+          <span class="opt-sub">Or I'm not fully sure what steps they took</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-3">
+      <div class="step-label">Step 4 of 6</div>
+      <div class="question">Does the balance show on a block explorer?</div>
+      <div class="sub">A block explorer lets you check any address independently of Ledger Wallet. Search your wallet address on blockstream.info (BTC), etherscan.io (ETH), or solscan.io (SOL).</div>
+      <div class="options">
+        <button class="opt-btn" onclick="next(answers[0]&&answers[0].key==='restored'?4:5,'exploreryes','Balance on explorer')">
+          <span class="opt-label">Yes — balance shows on the block explorer</span>
+          <span class="opt-sub">Funds exist on-chain but aren't showing in Ledger Wallet</span>
+        </button>
+        <button class="opt-btn" onclick="next(answers[0]&&answers[0].key==='restored'?4:5,'explorerno','Zero on explorer too')">
+          <span class="opt-label">No — balance is also zero on the block explorer</span>
+          <span class="opt-sub">The address itself has no funds on-chain</span>
+        </button>
+        <button class="opt-btn" onclick="next(6,'explorernoaddr','Can\'t find address')">
+          <span class="opt-label">I can't find my address or don't know how to check</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-4">
+      <div class="step-label">Step 5 of 6</div>
+      <div class="question">How many words is your Secret Recovery Phrase?</div>
+      <div class="sub">This is important — Ledger devices always generate a <strong>24-word</strong> Secret Recovery Phrase. If you're restoring with 12 words, that phrase came from a different wallet (such as MetaMask or another app), not from a Ledger device originally.</div>
+      <div class="options">
+        <button class="opt-btn" onclick="next(5,'words24','24-word phrase')">
+          <span class="opt-label">24 words</span>
+          <span class="opt-sub">This is the standard Ledger-generated phrase</span>
+        </button>
+        <button class="opt-btn" onclick="next(5,'words12','12-word phrase')">
+          <span class="opt-label">12 words</span>
+          <span class="opt-sub">Common in other wallets like MetaMask or Coinbase Wallet</span>
+        </button>
+        <button class="opt-btn" onclick="next(5,'wordsunsure','Not sure how many words')">
+          <span class="opt-label">I'm not sure</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-5">
+      <div class="step-label">Step 6 of 6</div>
+      <div class="question">Have you tried clearing cache and re-syncing?</div>
+      <div class="sub">In Ledger Wallet go to Settings → Help → Clear cache, then reconnect your device and wait for the sync to complete.</div>
+      <div class="options">
+        <button class="opt-btn" onclick="showDiagnosis()">
+          <span class="opt-label">Yes — I tried that and it's still showing zero</span>
+        </button>
+        <button class="opt-btn" onclick="showDiagnosis('trynow')">
+          <span class="opt-label">No — I haven't tried that yet</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step" id="step-6">
+      <div class="step-label">How to check the block explorer</div>
+      <div class="question">Here's how to check your balance independently</div>
+      <div class="sub">Follow the instructions for your coin below, then come back and answer the question.</div>
+      <div id="explorer-instructions"></div>
+      <div class="options" style="margin-top: 20px;">
+        <button class="opt-btn" onclick="next(answers[0]&&answers[0].key==='restored'?4:5,'exploreryes','Balance on explorer')">
+          <span class="opt-label">I checked — balance shows on the explorer</span>
+        </button>
+        <button class="opt-btn" onclick="next(answers[0]&&answers[0].key==='restored'?4:5,'explorerno','Zero on explorer too')">
+          <span class="opt-label">I checked — balance is also zero on the explorer</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+  <div id="diagnosis-wrap">
+
+    <div class="diagnosis" id="diag-passphrase">
+      <div class="diag-banner likely">
+        <div class="diag-title">Most likely cause: passphrase not entered or incorrect</div>
+        <div class="diag-subtitle">A missing or wrong passphrase generates a completely different wallet</div>
+      </div>
+      <div class="steps-card">
+        <div class="steps-title">Steps to try</div>
+        <div class="step-item"><div class="step-num">1</div><div class="step-text">In Ledger Wallet, go to <strong>My Ledger → Security → Passphrase</strong> and confirm whether a passphrase is currently active on the device.</div></div>
+        <div class="step-item"><div class="step-num">2</div><div class="step-text">If a passphrase is set, make sure it is entered <strong>exactly</strong> — it is case-sensitive and even a single character difference creates a completely different wallet.</div></div>
+        <div class="step-item"><div class="step-num">3</div><div class="step-text">Try temporarily <strong>disabling the passphrase</strong> to see if the balance appears in the standard wallet. If it does, your funds are safe — the issue is with how the passphrase is being entered.</div></div>
+        <div class="step-item"><div class="step-num">4</div><div class="step-text">If balance still doesn't appear, verify the wallet address on a block explorer to confirm whether funds exist on-chain at all.</div></div>
+      </div>
+    </div>
+
+    <div class="diagnosis" id="diag-wrongphrase">
+      <div class="diag-banner likely">
+        <div class="diag-title">Most likely cause: wrong Secret Recovery Phrase used</div>
+        <div class="diag-subtitle">Restoring with a different phrase generates a completely different wallet and address</div>
+      </div>
+      <div style="background: var(--red-bg); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 16px;">
+        <div style="font-size: 14px; font-weight: 600; color: var(--red-text); margin-bottom: 6px;">Important: Ledger support cannot recover your funds</div>
+        <div style="font-size: 13px; color: var(--red-text); line-height: 1.7;">Your Secret Recovery Phrase is the only key to your wallet. Ledger does not store it, cannot look it up, and has no way to reset or bypass it. <strong>No one can recover your funds for you</strong> — not Ledger support, not anyone. The only way to access your funds is to find the correct Secret Recovery Phrase used when the wallet was originally set up, and if you used a passphrase (25th word), you will need that too. Check everywhere you may have written them down.</div>
+      </div>
+      <div style="background: var(--green-bg); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 16px;">
+        <div style="font-size: 13px; color: var(--green-text); line-height: 1.7;"><strong>The good news:</strong> if you find the right Secret Recovery Phrase, your accounts will always come back. Wallets are mathematically derived from your phrase — the same phrase will always produce the exact same accounts and addresses, every time, on any device. Your funds are still on the blockchain waiting for you.</div>
+      </div>
+      <div class="steps-card">
+        <div class="steps-title">Steps to try</div>
+        <div class="step-item"><div class="step-num">1</div><div class="step-text">In Ledger Wallet, click your account then go to the <strong>Receive</strong> tab and click <strong>Verify</strong> to generate and display your current wallet address. Compare this to the address you originally sent funds to — you can find that in your exchange's withdrawal history.</div></div>
+        <div class="step-item"><div class="step-num">2</div><div class="step-text">If the address doesn't match, the device was restored with a <strong>different Secret Recovery Phrase</strong> than the one used when your funds were deposited.</div></div>
+        <div class="step-item"><div class="step-num">3</div><div class="step-text">Check everywhere you may have written your phrase — a piece of paper, a notebook, a safe, a photo. If you have <strong>more than one phrase written down</strong>, try each one carefully.</div></div>
+        <div class="step-item"><div class="step-num">4</div><div class="step-text">Also check whether a <strong>passphrase (25th word)</strong> was used on the original wallet — this is frequently missed and creates a completely separate set of addresses.</div></div>
+        <div id="btc-address-format-note"></div>
+      </div>
+      <div style="border: 0.5px solid var(--border-mid); border-radius: var(--radius); overflow: hidden; margin-top: 12px;">
+        <button onclick="toggleExplainer(this)" style="width:100%; text-align:left; padding: 13px 16px; background: var(--surface2); border: none; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; color: var(--text-2); cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
+          <span>How does this work? — Understanding keys and derivation</span>
+          <span class="explainer-arrow" style="font-size: 11px; transition: transform 0.2s;">▼</span>
+        </button>
+        <div class="explainer-body" style="display:none; padding: 16px 18px; background: var(--surface); border-top: 0.5px solid var(--border-mid);">
+          <p style="font-size: 13px; color: var(--text-2); line-height: 1.8; margin-bottom: 12px;">Your Secret Recovery Phrase is not just a password — it is a mathematical seed that deterministically generates every private key, account, and address in your wallet. This is a one-way process based on industry-standard cryptography (BIP32/BIP39/BIP44).</p>
+          <p style="font-size: 13px; color: var(--text-2); line-height: 1.8; margin-bottom: 12px;">Here is how it works step by step:</p>
+          <div style="display:flex; flex-direction:column; gap: 10px; margin-bottom: 14px;">
+            <div style="display:flex; gap:12px; align-items:flex-start;">
+              <div style="background: var(--surface2); border-radius: 50%; width:22px; height:22px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--text-2); flex-shrink:0; margin-top:1px;">1</div>
+              <p style="font-size:13px; color:var(--text); line-height:1.7;"><strong>Your 24 words → a master seed.</strong> Your Secret Recovery Phrase is converted into a large number called a master seed using a standard algorithm. The same 24 words always produce the exact same master seed — on any device, anywhere in the world.</p>
+            </div>
+            <div style="display:flex; gap:12px; align-items:flex-start;">
+              <div style="background: var(--surface2); border-radius: 50%; width:22px; height:22px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--text-2); flex-shrink:0; margin-top:1px;">2</div>
+              <p style="font-size:13px; color:var(--text); line-height:1.7;"><strong>Master seed → private keys via a derivation path.</strong> Private keys for each account are derived from the master seed by following a derivation path — a fixed sequence like <code style="font-family:monospace; font-size:12px; background:var(--surface2); padding:1px 5px; border-radius:4px;">m/44'/0'/0'</code> for Bitcoin. Ledger has always used the standard BIP44 derivation path and has not changed it, so the same phrase will always produce the same accounts.</p>
+            </div>
+            <div style="display:flex; gap:12px; align-items:flex-start;">
+              <div style="background: var(--surface2); border-radius: 50%; width:22px; height:22px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--text-2); flex-shrink:0; margin-top:1px;">3</div>
+              <p style="font-size:13px; color:var(--text); line-height:1.7;"><strong>Private key → public address.</strong> Each private key mathematically generates a public address — the address visible on the blockchain. Your funds are not "inside" the device; they live on the blockchain at that address. The device just holds the private key that proves ownership.</p>
+            </div>
+            <div style="display:flex; gap:12px; align-items:flex-start;">
+              <div style="background: var(--surface2); border-radius: 50%; width:22px; height:22px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--text-2); flex-shrink:0; margin-top:1px;">4</div>
+              <p style="font-size:13px; color:var(--text); line-height:1.7;"><strong>Passphrase adds an extra layer.</strong> If a passphrase (25th word) was used, it is combined with the 24-word phrase before deriving the master seed. Even a single character difference in the passphrase produces an entirely different master seed — and therefore entirely different accounts and addresses.</p>
+            </div>
+          </div>
+          <p style="font-size: 13px; color: var(--text-2); line-height: 1.8;"><strong>What this means for you:</strong> if you restore your Ledger with the exact same Secret Recovery Phrase used originally — and the same passphrase if you set one up — your accounts will reappear with full balance, guaranteed, every time. The maths does not change.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="diagnosis" id="diag-derivation">
+      <div class="diag-banner likely">
+        <div class="diag-title">Most likely cause: wrong account type or account index</div>
+        <div class="diag-subtitle">Your funds may be under a different account using the same Secret Recovery Phrase</div>
+      </div>
+      <div class="steps-card">
+        <div class="steps-title">Steps to try</div>
+        <div class="step-item"><div class="step-num">1</div><div class="step-text">In Ledger Wallet, click <strong>Add account</strong> for the same coin and check whether additional accounts appear with a balance.</div></div>
+        <div class="step-item"><div class="step-num">2</div><div class="step-text">For Bitcoin: try adding accounts for all three address formats — <strong>Native SegWit (bc1...)</strong>, <strong>Taproot (bc1p...)</strong>, and <strong>Legacy (1...)</strong>. Your funds may have been sent to a different format than the one currently shown.</div></div>
+        <div class="step-item"><div class="step-num">3</div><div class="step-text">For Bitcoin, the most reliable way to check is to look up your <strong>xpub key</strong> on a block explorer like <a href="https://blockstream.info" target="_blank" rel="noopener">blockstream.info</a>. Your xpub covers all addresses derived from your wallet — not just the most recent one. Find your xpub in Ledger Wallet by clicking your account → the three-dot menu → Advanced → Show xpub.</div></div>
+        <div class="step-item"><div class="step-num">4</div><div class="step-text">For Ethereum: try adding <strong>Account 2, 3,</strong> etc. — the funds may have been deposited to a different account index than the one shown.</div></div>
+        <div class="step-item"><div class="step-num">5</div><div class="step-text"><strong>If your first account still shows the correct balance</strong> and only the newly added account shows zero, this is expected — Ledger Wallet only creates a new account once the previous one has received at least one transaction. A zero balance on a freshly added account simply means it hasn't been funded yet. Make sure you're sending funds to the address shown in that new account.</div></div>
+      </div>
+    </div>
+
+    <div class="diagnosis" id="diag-sync">
+      <div class="diag-banner likely">
+        <div class="diag-title">Most likely cause: sync or display issue in Ledger Wallet</div>
+        <div class="diag-subtitle">Your funds exist on-chain but aren't loading correctly in the app — they are safe</div>
+      </div>
+      <div class="steps-card">
+        <div class="steps-title">Steps to try</div>
+        <div class="step-item"><div class="step-num">1</div><div class="step-text">Go to <strong>Settings → Help → Clear cache</strong> in Ledger Wallet, then close and reopen the app completely.</div></div>
+        <div class="step-item"><div class="step-num">2</div><div class="step-text">Reconnect your device and <strong>force a manual sync</strong> by clicking the sync icon next to the affected account.</div></div>
+        <div class="step-item"><div class="step-num">3</div><div class="step-text">For ERC-20 tokens: check that the correct <strong>Ethereum network is selected</strong> and not a testnet — tokens on testnets won't show in the main account.</div></div>
+        <div class="step-item"><div class="step-num">4</div><div class="step-text">If the issue persists, try <strong>removing and re-adding the account</strong> in Ledger Wallet. This forces a full rescan of the blockchain for your address.</div></div>
+      </div>
+    </div>
+
+    <div class="diagnosis" id="diag-trynow">
+      <div class="diag-banner found">
+        <div class="diag-title">Try clearing cache first — this fixes most cases</div>
+        <div class="diag-subtitle">Many zero balance issues are caused by a simple sync problem</div>
+      </div>
+      <div class="steps-card">
+        <div class="steps-title">Do this now</div>
+        <div class="step-item"><div class="step-num">1</div><div class="step-text">Open Ledger Wallet and go to <strong>Settings → Help → Clear cache</strong>.</div></div>
+        <div class="step-item"><div class="step-num">2</div><div class="step-text"><strong>Close Ledger Wallet completely</strong>, then reopen it.</div></div>
+        <div class="step-item"><div class="step-num">3</div><div class="step-text">Reconnect your device and wait for the <strong>sync to complete</strong> — this may take a few minutes.</div></div>
+        <div class="step-item"><div class="step-num">4</div><div class="step-text">If your balance still shows zero after syncing, use the <strong>Back button</strong> above and select "Yes, I tried that" to continue the diagnosis.</div></div>
+      </div>
+    </div>
+
+    <div class="diagnosis" id="diag-escalate">
+      <div class="diag-banner escalate">
+        <div class="diag-title">Please contact our support team</div>
+        <div class="diag-subtitle">We weren't able to resolve this with the standard steps — our team can help investigate</div>
+      </div>
+      <div style="background: var(--red-bg); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 16px;">
+        <div style="font-size: 14px; font-weight: 600; color: var(--red-text); margin-bottom: 6px;">Please be aware: if the issue is your Secret Recovery Phrase, support cannot help</div>
+        <div style="font-size: 13px; color: var(--red-text); line-height: 1.7;">Ledger does not store your Secret Recovery Phrase and has absolutely no way to retrieve, reset, or bypass it. If your funds are inaccessible because of a lost or incorrect phrase, <strong>no one can recover them for you</strong> — not Ledger, not any third party. You will need to find the exact Secret Recovery Phrase used during the original setup, and if a passphrase (25th word) was used, you will need that too. Be cautious of anyone who claims they can recover your funds, as these are scams.</div>
+      </div>
+      <div class="steps-card">
+        <div class="steps-title">Before reaching out, have these ready</div>
+        <div class="step-item"><div class="step-num">1</div><div class="step-text">Your <strong>wallet address</strong> currently shown in Ledger Wallet for the affected account.</div></div>
+        <div class="step-item"><div class="step-num">2</div><div class="step-text">For Bitcoin: your <strong>xpub key</strong> (find it in Ledger Wallet → click your account → three-dot menu → Advanced → Show xpub).</div></div>
+        <div class="step-item"><div class="step-num">3</div><div class="step-text">The <strong>coin or token</strong> affected and which device model you're using.</div></div>
+        <div class="step-item"><div class="step-num">4</div><div class="step-text">Whether you <strong>restored your device</strong> or set it up fresh, and whether you use a passphrase.</div></div>
+      </div>
+    </div>
+
+    <div class="diagnosis" id="diag-12words">
+      <div class="diag-banner likely">
+        <div class="diag-title">Most likely cause: 12-word phrase from a different wallet</div>
+        <div class="diag-subtitle">Ledger devices generate 24-word phrases — a 12-word phrase belongs to a different wallet app</div>
+      </div>
+      <div style="background: var(--red-bg); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 16px;">
+        <div style="font-size: 14px; font-weight: 600; color: var(--red-text); margin-bottom: 6px;">Important: Ledger support cannot recover your funds</div>
+        <div style="font-size: 13px; color: var(--red-text); line-height: 1.7;">Your Secret Recovery Phrase is the only key to your wallet. Ledger has no way to look it up or bypass it. <strong>The only path to your funds is finding the exact Secret Recovery Phrase used during the original setup</strong> — and if a passphrase (25th word) was used, you will need that too. Check everywhere you may have written them down.</div>
+      </div>
+      <div class="steps-card">
+        <div class="steps-title">What this means</div>
+        <div class="step-item"><div class="step-num">1</div><div class="step-text">Ledger devices always generate a <strong>24-word</strong> Secret Recovery Phrase. If you're using 12 words, that phrase was created by a different wallet app — such as MetaMask, Coinbase Wallet, or Trust Wallet.</div></div>
+        <div class="step-item"><div class="step-num">2</div><div class="step-text"><strong>However</strong> — if your Ledger was originally set up by restoring a 12-word phrase from another wallet, your accounts are tied to those 12 words. In that case you need to restore using those same 12 words consistently every time.</div></div>
+        <div class="step-item"><div class="step-num">3</div><div class="step-text">The key question is: <strong>how was the device first set up?</strong> If it was set up fresh on Ledger, the phrase will be 24 words. If it was restored from another wallet, it will match that wallet's word count.</div></div>
+        <div class="step-item"><div class="step-num">4</div><div class="step-text">Make sure you are always restoring with the <strong>exact same phrase used during the original setup</strong> — mixing 12-word and 24-word phrases will always result in a completely different wallet and zero balance.</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="bottom-actions">
+    <button class="restart-btn" id="restart-btn" style="display:none;" onclick="restart()">Start over</button>
+  </div>
+
+</div>
+
+<script>
+  const history = [];
+  let answers = {};
+  let currentStep = 0;
+  const totalSteps = 6;
+
+  function next(stepNum, answerKey, answerLabel) {
+    answers[currentStep] = { key: answerKey, label: answerLabel };
+    history.push(currentStep);
+    currentStep = stepNum;
+    render();
+  }
+
+  function goBack() {
+    if (!history.length) return;
+    const prev = history.pop();
+    delete answers[currentStep];
+    currentStep = prev;
+    document.querySelectorAll('.diagnosis').forEach(d => d.classList.remove('active'));
+    document.getElementById('steps-wrap').style.display = 'block';
+    document.getElementById('restart-btn').style.display = 'none';
+    render();
+  }
+
+  function render() {
+    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+    const el = document.getElementById('step-' + currentStep);
+    if (el) el.classList.add('active');
+
+    const answered = Object.keys(answers).length;
+    const pct = Math.round((answered / totalSteps) * 100);
+    document.getElementById('progress').style.width = pct + '%';
+    document.getElementById('step-pct').textContent = pct + '%';
+    document.getElementById('step-counter').textContent = 'Step ' + (answered + 1) + ' of ' + totalSteps;
+
+    document.getElementById('back-btn').style.display = history.length > 0 ? 'block' : 'none';
+
+    if (currentStep === 6) {
+      const coin = (answers[1] || {}).key || '';
+      let html = '';
+      if (coin === 'btc') {
+        html = `<div class="steps-card">
+          <div class="steps-title">Bitcoin — use your xpub, not a single address</div>
+          <div class="step-item"><div class="step-num">1</div><div class="step-text">In Ledger Wallet, click your Bitcoin account, then click the <strong>three-dot menu</strong> → <strong>Advanced</strong> → <strong>Show xpub</strong>. Copy the xpub key.</div></div>
+          <div class="step-item"><div class="step-num">2</div><div class="step-text">Go to <a href="https://blockstream.info" target="_blank" rel="noopener">blockstream.info</a> and paste your xpub into the search bar. This shows the full balance across <strong>all addresses</strong> derived from your wallet — not just the most recent one.</div></div>
+          <div class="step-item"><div class="step-num">3</div><div class="step-text">If you search a single address instead of the xpub, you may see zero even if funds exist — Bitcoin generates a new address for every transaction, so your balance is spread across multiple addresses.</div></div>
+        </div>`;
+      } else if (coin === 'eth') {
+        html = `<div class="steps-card">
+          <div class="steps-title">Ethereum / ERC-20</div>
+          <div class="step-item"><div class="step-num">1</div><div class="step-text">In Ledger Wallet, click your Ethereum account, then go to the <strong>Receive</strong> tab and click <strong>Verify</strong> to generate and display your address (starts with <strong>0x...</strong>).</div></div>
+          <div class="step-item"><div class="step-num">2</div><div class="step-text">Go to <a href="https://etherscan.io" target="_blank" rel="noopener">etherscan.io</a> and paste the address into the search bar.</div></div>
+          <div class="step-item"><div class="step-num">3</div><div class="step-text">For ERC-20 tokens, scroll down to the <strong>Token Holdings</strong> section — ETH balance and token balances are shown separately.</div></div>
+        </div>`;
+      } else if (coin === 'other') {
+        html = `<div class="steps-card">
+          <div class="steps-title">Solana, XRP, Cardano & others</div>
+          <div class="step-item"><div class="step-num">1</div><div class="step-text">In Ledger Wallet, click your account, then go to the <strong>Receive</strong> tab and click <strong>Verify</strong> to generate and display your address.</div></div>
+          <div class="step-item"><div class="step-num">2</div><div class="step-text">Use the relevant explorer for your coin: <a href="https://solscan.io" target="_blank" rel="noopener">solscan.io</a> (SOL), <a href="https://xrpscan.com" target="_blank" rel="noopener">xrpscan.com</a> (XRP), <a href="https://cardanoscan.io" target="_blank" rel="noopener">cardanoscan.io</a> (ADA).</div></div>
+          <div class="step-item"><div class="step-num">3</div><div class="step-text">Paste your address into the search bar and check the balance shown.</div></div>
+        </div>`;
+      } else {
+        html = `<div class="steps-card">
+          <div class="steps-title">Finding your address in Ledger Wallet</div>
+          <div class="step-item"><div class="step-num">1</div><div class="step-text">In Ledger Wallet, click the affected account, then go to the <strong>Receive</strong> tab and click <strong>Verify</strong> to generate and display your address.</div></div>
+          <div class="step-item"><div class="step-num">2</div><div class="step-text">For <strong>Bitcoin</strong>: use your xpub key on <a href="https://blockstream.info" target="_blank" rel="noopener">blockstream.info</a> (not a single address). For <strong>Ethereum</strong>: use <a href="https://etherscan.io" target="_blank" rel="noopener">etherscan.io</a>. For <strong>Solana</strong>: use <a href="https://solscan.io" target="_blank" rel="noopener">solscan.io</a>.</div></div>
+          <div class="step-item"><div class="step-num">3</div><div class="step-text">Paste the address into the search bar of the relevant explorer and check whether a balance is shown.</div></div>
+        </div>`;
+      }
+      document.getElementById('explorer-instructions').innerHTML = html;
+    }
+
+    const trail = document.getElementById('trail');
+    trail.innerHTML = Object.values(answers).map(a => `<span class="trail-item">${a.label}</span>`).join('');
+  }
+
+  function showDiagnosis(special) {
+    const a0 = (answers[0] || {}).key || '';
+    const a1btcfmt = (answers['btc-fmt'] || {}).key || '';
+    const a2 = (answers[2] || {}).key || '';
+    const a3 = (answers[3] || {}).key || '';
+    const a4 = (answers[4] || {}).key || '';
+    const ap1 = (answers['p1'] || {}).key || '';
+    const ap2 = (answers['p2'] || {}).key || '';
+    const ap3 = (answers['p3'] || {}).key || '';
+
+    if (special === 'trynow') { activate('diag-trynow'); return; }
+
+    let id = 'diag-escalate';
+
+    if (a4 === 'words12') {
+      id = 'diag-12words';
+    } else if (a1btcfmt === 'btc-fmt-mismatch') {
+      id = 'diag-derivation';
+    } else if (a2 === 'passyes') {
+      id = 'diag-passphrase';
+    } else if (a2 === 'passunsure') {
+      const likelyHasPassphrase = ap1 === 'extraword_yes' || ap2 === 'screen_yes' || ap3 === 'setup_other';
+      id = likelyHasPassphrase ? 'diag-passphrase' : 'diag-wrongphrase';
+    } else if (a3 === 'exploreryes') {
+      id = 'diag-sync';
+    } else if (a0 === 'restored' || a3 === 'explorerno') {
+      id = 'diag-wrongphrase';
+    } else if (a0 === 'addaccount') {
+      id = 'diag-derivation';
+    } else if (a0 === 'existing') {
+      id = 'diag-sync';
+    }
+
+    activate(id);
+  }
+
+  function activate(id) {
+    document.getElementById('steps-wrap').style.display = 'none';
+    document.querySelectorAll('.diagnosis').forEach(d => d.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.getElementById('restart-btn').style.display = 'inline-block';
+    document.getElementById('back-btn').style.display = 'block';
+    document.getElementById('progress').style.width = '100%';
+    document.getElementById('step-pct').textContent = '100%';
+    document.getElementById('step-counter').textContent = 'Diagnosis complete';
+
+    const coin = (answers[1] || {}).key || '';
+    const btcNote = document.getElementById('btc-address-format-note');
+    if (btcNote) {
+      if (coin === 'btc') {
+        btcNote.innerHTML = `<div class="step-item" style="margin-top:8px; padding-top:8px; border-top: 0.5px solid var(--border);"><div class="step-num">5</div><div class="step-text"><strong>Bitcoin only — check all address formats.</strong> Bitcoin has three address formats and each one produces completely different addresses from the same phrase. When you find a phrase and restore it, make sure to add accounts for all three formats in Ledger Wallet:
+          <ul style="margin-top:8px; padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--text-2); line-height:1.6;">
+            <li><strong style="color:var(--text);">Native SegWit</strong> — addresses starting with <code style="font-family:monospace; font-size:12px; background:var(--surface2); padding:1px 5px; border-radius:4px;">bc1q...</code> (most common for recent wallets)</li>
+            <li><strong style="color:var(--text);">Taproot</strong> — addresses starting with <code style="font-family:monospace; font-size:12px; background:var(--surface2); padding:1px 5px; border-radius:4px;">bc1p...</code> (newer format)</li>
+            <li><strong style="color:var(--text);">Legacy</strong> — addresses starting with <code style="font-family:monospace; font-size:12px; background:var(--surface2); padding:1px 5px; border-radius:4px;">1...</code> (older wallets and exchanges)</li>
+          </ul>
+          <p style="margin-top:8px; font-size:13px; color:var(--text-2); line-height:1.6;">If your original deposit went to a Legacy address, it will not appear under a Native SegWit account even with the correct phrase. The same phrase generates all three — you just need to look at the right one. To be sure, use your <strong>xpub key</strong> on <a href="https://blockstream.info" target="_blank" rel="noopener" style="color:var(--text);">blockstream.info</a> which covers all addresses across all formats at once.</p>
+        </div></div>`;
+      } else {
+        btcNote.innerHTML = '';
+      }
+    }
+  }
+
+  function toggleExplainer(btn) {
+    const body = btn.nextElementSibling;
+    const arrow = btn.querySelector('.explainer-arrow');
+    const open = body.style.display === 'block';
+    body.style.display = open ? 'none' : 'block';
+    arrow.style.transform = open ? '' : 'rotate(180deg)';
+  }
+
+  function restart() {
+    history.length = 0;
+    answers = {};
+    currentStep = 0;
+    document.querySelectorAll('.diagnosis').forEach(d => d.classList.remove('active'));
+    document.getElementById('steps-wrap').style.display = 'block';
+    document.getElementById('restart-btn').style.display = 'none';
+    document.getElementById('back-btn').style.display = 'none';
+    document.getElementById('trail').innerHTML = '';
+    render();
+  }
+</script>
+</body>
+</html>
